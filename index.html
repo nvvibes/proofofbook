@@ -1,84 +1,284 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="light">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>proofofbook</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ["Inter", "system-ui", "sans-serif"],
+            mono: ["JetBrains Mono", "monospace"],
+          },
+        },
+      },
+    };
+  </script>
   <style>
-    body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1rem; line-height: 1.45; color: #172033; }
-    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
-    h2 { font-size: 1rem; margin: 1.6rem 0 0.4rem; }
-    p, li { margin: 0.3rem 0; }
-    .ok { color: #0b6b3a; }
-    .bad { color: #8d1d1d; }
-    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-    th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid #d5dbe6; font-size: 0.92rem; }
-    code { font-family: ui-monospace, monospace; font-size: 0.86rem; }
-    a { color: inherit; }
+    body, .theme-transition { transition: background-color .2s ease, border-color .2s ease, color .2s ease; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes pulseRing {
+      0% { transform: scale(.85); opacity: .8; }
+      70% { transform: scale(2.1); opacity: 0; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pulse-ring { animation: pulseRing 2.2s cubic-bezier(.24, 0, .38, 1) infinite; }
   </style>
 </head>
-<body>
-  <h1>proofofbook</h1>
-  <p id="status">Checking the log.</p>
+<body class="bg-[#F8FAFC] text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased">
+  <header class="sticky top-0 z-30 border-b border-slate-200/90 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex flex-wrap items-center justify-between gap-4 py-4">
+        <div class="flex items-center gap-3.5">
+          <div class="w-11 h-11 rounded-xl bg-slate-900 dark:bg-emerald-500 text-white dark:text-slate-950 flex items-center justify-center shadow-sm">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18" /><path d="m7 14 4-4 4 4 5-6" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold tracking-tight leading-none">proofofbook</h1>
+            <p class="text-xs sm:text-sm font-medium text-slate-500 dark:text-slate-400 mt-1">Public ledger of percentage weights and fills</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2.5 ml-auto">
+          <button id="openVerifyModalBtn" type="button" class="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl bg-emerald-50/90 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800/80">
+            <span class="relative flex h-2.5 w-2.5">
+              <span class="pulse-ring absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-75"></span>
+              <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-600"></span>
+            </span>
+            <span id="verifyLabel" class="text-xs sm:text-sm font-semibold text-emerald-900 dark:text-emerald-300">Checking log</span>
+            <code id="verifyHash" class="hidden md:inline text-xs font-mono font-semibold text-emerald-700 dark:text-emerald-400"></code>
+          </button>
+          <button id="themeToggleBtn" type="button" aria-label="Toggle theme" class="p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
 
-  <h2>Allocations</h2>
-  <div id="book"></div>
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 rounded-xl px-4 py-3">
+      <span><strong class="text-slate-800 dark:text-slate-200">Percentages only.</strong> Dollar balances are not on this page.</span>
+      <span id="synced" class="font-mono text-xs">No price update yet</span>
+    </div>
 
-  <h2>Return</h2>
-  <p id="ret">No deposit has been published.</p>
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Total return</div>
+        <div id="kpiReturn" class="mt-4 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums">—</div>
+        <p class="text-sm text-slate-500 mt-1.5">Starts when the deposit is in the log</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Open positions</div>
+        <div id="kpiCount" class="mt-4 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums">0</div>
+        <p class="text-sm text-slate-500 mt-1.5">Names with a live weight</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Capital deployed</div>
+        <div class="mt-4 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums"><span id="kpiInvested">—</span></div>
+        <div class="w-full h-2.5 bg-slate-100 dark:bg-slate-800 rounded-full mt-2.5 overflow-hidden">
+          <div id="investedBar" class="bg-blue-600 h-full" style="width:0%"></div>
+        </div>
+        <p id="kpiCash" class="text-xs font-mono text-slate-500 mt-1.5">Cash —</p>
+      </article>
+      <article class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5">
+        <div class="text-xs font-bold uppercase tracking-wider text-slate-500">Log lines</div>
+        <div id="kpiLines" class="mt-4 text-3xl sm:text-4xl font-extrabold font-mono tabular-nums">0</div>
+        <p id="kpiChain" class="text-sm text-slate-500 mt-1.5">Chain not checked</p>
+      </article>
+    </section>
 
-  <h2>Fills</h2>
-  <div id="fills"></div>
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div class="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6">
+        <h2 class="text-lg font-bold">Cumulative return</h2>
+        <p class="text-sm text-slate-500 mt-1">The series starts at the deposit line. Nothing is published yet.</p>
+        <div class="mt-6 h-56 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 flex items-center justify-center text-sm text-slate-500">No return series yet</div>
+      </div>
+      <div class="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 sm:p-6 flex flex-col">
+        <div class="flex items-center justify-between">
+          <h2 class="text-lg font-bold">Allocation</h2>
+          <span class="text-xs font-mono text-slate-500">weights</span>
+        </div>
+        <div id="allocationBar" class="w-full h-4 rounded-xl overflow-hidden flex mt-4 bg-slate-100 dark:bg-slate-800"></div>
+        <div id="allocationList" class="mt-4 divide-y divide-slate-100 dark:divide-slate-800"></div>
+        <div class="mt-auto pt-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <span class="text-sm font-bold">Cash</span>
+          <span id="cashWeight" class="font-mono font-extrabold">—</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xs overflow-hidden">
+      <div class="p-5 sm:p-6 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold">Positions and fill log</h2>
+          <p class="text-xs sm:text-sm text-slate-500 mt-1">Weights are a price snapshot. The fill log is the chain in the repo.</p>
+        </div>
+        <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+          <button id="tabHoldingsBtn" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 shadow-xs">Holdings</button>
+          <button id="tabLedgerBtn" type="button" class="px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300">Fill log</button>
+        </div>
+      </div>
+      <div id="holdingsPanel" class="overflow-x-auto">
+        <table class="w-full text-left">
+          <thead>
+            <tr class="text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70 dark:bg-slate-800/40">
+              <th class="py-3.5 px-5">Ticker</th>
+              <th class="py-3.5 px-4 text-right">Weight</th>
+              <th class="py-3.5 px-5 text-right">Open return</th>
+            </tr>
+          </thead>
+          <tbody id="holdingsBody"></tbody>
+        </table>
+      </div>
+      <div id="ledgerPanel" class="hidden overflow-x-auto">
+        <div id="chainBanner" class="px-5 py-3 text-sm bg-emerald-50/60 dark:bg-emerald-950/20 border-b border-slate-200 dark:border-slate-800">Checking the chain.</div>
+        <table class="w-full text-left">
+          <thead>
+            <tr class="text-xs font-bold uppercase tracking-wider text-slate-500 bg-slate-50/70 dark:bg-slate-800/40">
+              <th class="py-3.5 px-5">#</th>
+              <th class="py-3.5 px-4">Time</th>
+              <th class="py-3.5 px-4">Event</th>
+              <th class="py-3.5 px-4">Hash</th>
+              <th class="py-3.5 px-5 text-right">BSV</th>
+            </tr>
+          </thead>
+          <tbody id="ledgerBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 text-xs sm:text-sm text-slate-500 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-200 dark:border-slate-800">
+    <div>proofofbook. Informational ledger only.</div>
+    <a class="font-mono text-xs underline" href="https://github.com/nvvibes/proofofbook/blob/main/log.jsonl">Verify the log in the repo</a>
+  </footer>
+
+  <div id="verifyModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/60">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-4">
+        <h3 class="text-lg font-bold">Log check</h3>
+        <button id="closeVerifyModalBtn" type="button" class="p-2" aria-label="Close">✕</button>
+      </div>
+      <p id="modalStatus" class="text-sm text-slate-600 dark:text-slate-300"></p>
+      <pre id="modalPayload" class="text-xs font-mono bg-slate-900 text-slate-200 p-3 rounded-xl overflow-x-auto"></pre>
+      <div class="flex justify-end">
+        <button id="closeVerifyModalFooterBtn" type="button" class="px-5 py-2.5 rounded-xl text-sm font-bold bg-slate-900 text-white dark:bg-emerald-500 dark:text-slate-950">Done</button>
+      </div>
+    </div>
+  </div>
 
   <script type="module">
     import { checkLog, parseLog } from "./chain.js";
 
-    const status = document.querySelector("#status");
-    const bookEl = document.querySelector("#book");
-    const retEl = document.querySelector("#ret");
-    const fillsEl = document.querySelector("#fills");
+    const root = document.documentElement;
+    if (localStorage.getItem("theme") === "dark") root.classList.add("dark");
+    document.querySelector("#themeToggleBtn").onclick = () => {
+      root.classList.toggle("dark");
+      localStorage.setItem("theme", root.classList.contains("dark") ? "dark" : "light");
+    };
 
-    const logText = await fetch("log.jsonl").then((response) => response.text());
+    const [logText, book] = await Promise.all([
+      fetch("log.jsonl").then((response) => response.text()),
+      fetch("book.json").then((response) => response.json()),
+    ]);
     const report = await checkLog(logText);
-    if (report.count === 0) {
-      status.textContent = "The book is empty. The chain has nothing to check yet.";
-    } else if (report.ok) {
-      status.className = "ok";
-      status.textContent = `Chain checks out. ${report.count} line${report.count === 1 ? "" : "s"}.`;
+    const rows = report.count ? parseLog(logText) : [];
+    const positions = book.positions || [];
+
+    document.querySelector("#verifyLabel").textContent = report.count === 0
+      ? "Empty log"
+      : report.ok ? "Chain checks out" : "Chain broken";
+    if (rows.length) {
+      const hash = document.querySelector("#verifyHash");
+      hash.textContent = rows.at(-1).hash.slice(0, 8);
+      hash.classList.remove("hidden");
+    }
+    document.querySelector("#kpiLines").textContent = String(report.count);
+    document.querySelector("#kpiChain").textContent = report.count === 0
+      ? "Nothing to check yet"
+      : report.ok ? "Every line matches the one before it" : report.errors[0];
+    document.querySelector("#kpiCount").textContent = String(positions.length);
+    document.querySelector("#kpiReturn").textContent = book.return_pct == null ? "—" : `${book.return_pct}%`;
+    if (book.updated) document.querySelector("#synced").textContent = `Prices ${book.updated}`;
+
+    const invested = positions.reduce((sum, position) => sum + Number(position.pct || 0), 0);
+    document.querySelector("#kpiInvested").textContent = book.cash_pct == null ? "—" : `${invested.toFixed(2)}%`;
+    document.querySelector("#investedBar").style.width = `${Math.min(invested, 100)}%`;
+    document.querySelector("#kpiCash").textContent = book.cash_pct == null ? "Cash —" : `Cash ${book.cash_pct}%`;
+    document.querySelector("#cashWeight").textContent = book.cash_pct == null ? "—" : `${book.cash_pct}%`;
+
+    const colors = ["#10b981", "#2563eb", "#f59e0b", "#8b5cf6", "#ef4444", "#06b6d4"];
+    const bar = document.querySelector("#allocationBar");
+    const list = document.querySelector("#allocationList");
+    if (positions.length === 0) {
+      bar.innerHTML = `<div class="bg-slate-300 dark:bg-slate-600 h-full w-full"></div>`;
+      list.innerHTML = `<p class="py-3 text-sm text-slate-500">No open positions.</p>`;
     } else {
-      status.className = "bad";
-      status.textContent = report.errors.join(" ");
+      bar.innerHTML = positions.map((position, index) => `<div style="width:${position.pct}%;background:${colors[index % colors.length]}"></div>`).join("");
+      list.innerHTML = positions.map((position) => `<div class="flex justify-between py-2 text-sm"><span class="font-bold">${position.ticker}</span><span class="font-mono">${position.pct}% · ${position.pl_pct == null ? "—" : position.pl_pct + "%"}</span></div>`).join("");
     }
 
-    const book = await fetch("book.json").then((response) => response.json()).catch(() => null);
-    if (!book || !book.updated) {
-      bookEl.textContent = "No positions published.";
-    } else if (book.positions.length === 0) {
-      bookEl.textContent = `No open positions. Alpaca at ${book.updated}.`;
-    } else {
-      const rows = book.positions.map((position) => `<tr><td>${position.ticker}</td><td>${position.pct == null ? "—" : position.pct + "%"}</td><td>${position.pl_pct == null ? "—" : position.pl_pct + "%"}</td></tr>`).join("");
-      const cash = book.cash_pct == null ? "" : `<tr><td>Cash</td><td>${book.cash_pct}%</td><td></td></tr>`;
-      bookEl.innerHTML = `<p>Alpaca at ${book.updated}.</p><table><tr><th>Ticker</th><th>Weight</th><th>P&L</th></tr>${rows}${cash}</table>`;
-    }
-    if (book && book.return_pct != null) retEl.textContent = `${book.return_pct}% since the deposit.`;
+    const holdings = document.querySelector("#holdingsBody");
+    holdings.innerHTML = positions.length
+      ? positions.map((position) => `<tr class="border-t border-slate-100 dark:border-slate-800"><td class="py-3 px-5 font-bold">${position.ticker}</td><td class="py-3 px-4 text-right font-mono">${position.pct}%</td><td class="py-3 px-5 text-right font-mono">${position.pl_pct == null ? "—" : position.pl_pct + "%"}</td></tr>`).join("")
+      : `<tr><td class="py-6 px-5 text-slate-500" colspan="3">No open positions.</td></tr>`;
 
-    if (report.count === 0) {
-      fillsEl.textContent = "No fills have been published.";
-    } else {
-      const lines = parseLog(logText).map((row) => {
-        const event = row.event;
-        const what = event.kind === "fill"
-          ? `${event.ticker} ${event.side} ${event.pct_equity}%`
-          : event.kind === "cash"
-            ? `cash ${event.direction}`
-            : `txid for ${event.ref_seq}`;
-        const seal = row.txid
-          ? `<a href="https://whatsonchain.com/tx/${row.txid}"><code>${row.txid.slice(0, 8)}…</code></a>`
-          : "no seal yet";
-        return `<tr><td>${event.seq}</td><td>${event.time}</td><td>${what}</td><td><code>${row.hash.slice(0, 8)}…</code></td><td>${seal}</td></tr>`;
-      }).join("");
-      fillsEl.innerHTML = `<table><tr><th>#</th><th>Time</th><th>Event</th><th>Hash</th><th>BSV</th></tr>${lines}</table>`;
+    const banner = document.querySelector("#chainBanner");
+    banner.textContent = report.count === 0
+      ? "The fill log is empty. The repo file log.jsonl is the record."
+      : report.ok ? "Each line includes the hash of the line before it." : report.errors.join(" ");
+    document.querySelector("#ledgerBody").innerHTML = rows.length
+      ? rows.map((row) => {
+          const event = row.event;
+          const what = event.kind === "fill" ? `${event.ticker} ${event.side} ${event.pct_equity}%` : event.kind;
+          const seal = row.txid ? `<a href="https://whatsonchain.com/tx/${row.txid}">${row.txid.slice(0, 8)}</a>` : "none yet";
+          return `<tr class="border-t border-slate-100 dark:border-slate-800 text-sm"><td class="py-3 px-5">${event.seq}</td><td class="py-3 px-4 font-mono">${event.time}</td><td class="py-3 px-4">${what}</td><td class="py-3 px-4 font-mono">${row.hash.slice(0, 12)}</td><td class="py-3 px-5 text-right font-mono">${seal}</td></tr>`;
+        }).join("")
+      : `<tr><td class="py-6 px-5 text-slate-500" colspan="5">No fills have been published.</td></tr>`;
+
+    const holdingsPanel = document.querySelector("#holdingsPanel");
+    const ledgerPanel = document.querySelector("#ledgerPanel");
+    const tabHoldings = document.querySelector("#tabHoldingsBtn");
+    const tabLedger = document.querySelector("#tabLedgerBtn");
+    function show(which) {
+      const holdingsOn = which === "holdings";
+      holdingsPanel.classList.toggle("hidden", !holdingsOn);
+      ledgerPanel.classList.toggle("hidden", holdingsOn);
+      tabHoldings.classList.toggle("bg-white", holdingsOn);
+      tabHoldings.classList.toggle("dark:bg-slate-900", holdingsOn);
+      tabHoldings.classList.toggle("shadow-xs", holdingsOn);
+      tabLedger.classList.toggle("bg-white", !holdingsOn);
+      tabLedger.classList.toggle("dark:bg-slate-900", !holdingsOn);
+      tabLedger.classList.toggle("shadow-xs", !holdingsOn);
     }
+    tabHoldings.onclick = () => show("holdings");
+    tabLedger.onclick = () => show("ledger");
+
+    const modal = document.querySelector("#verifyModal");
+    const openModal = () => {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      document.querySelector("#modalStatus").textContent = document.querySelector("#kpiChain").textContent;
+      document.querySelector("#modalPayload").textContent = rows.length
+        ? JSON.stringify(rows.at(-1), null, 2)
+        : "log.jsonl is empty.";
+    };
+    const closeModal = () => {
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    };
+    document.querySelector("#openVerifyModalBtn").onclick = openModal;
+    document.querySelector("#closeVerifyModalBtn").onclick = closeModal;
+    document.querySelector("#closeVerifyModalFooterBtn").onclick = closeModal;
   </script>
 </body>
 </html>
