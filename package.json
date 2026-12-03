@@ -1,0 +1,11 @@
+{
+  "name": "proofofbook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "bsv": "^2.0.10"
+  }
+}

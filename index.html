@@ -5,19 +5,77 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>proofofbook</title>
   <style>
-    body {
-      font-family: system-ui, sans-serif;
-      max-width: 40rem;
-      margin: 3rem auto;
-      padding: 0 1rem;
-      line-height: 1.45;
-    }
-    code { font-family: ui-monospace, monospace; }
+    body { font-family: system-ui, sans-serif; max-width: 46rem; margin: 2.5rem auto; padding: 0 1rem; line-height: 1.45; color: #172033; }
+    h1 { font-size: 1.6rem; margin-bottom: 0.2rem; }
+    h2 { font-size: 1rem; margin: 1.6rem 0 0.4rem; }
+    p, li { margin: 0.3rem 0; }
+    .ok { color: #0b6b3a; }
+    .bad { color: #8d1d1d; }
+    table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+    th, td { text-align: left; padding: 0.35rem 0.4rem; border-bottom: 1px solid #d5dbe6; font-size: 0.92rem; }
+    code { font-family: ui-monospace, monospace; font-size: 0.86rem; }
+    a { color: inherit; }
   </style>
 </head>
 <body>
   <h1>proofofbook</h1>
-  <p>The book is empty. No fills have been published.</p>
-  <p>The public log is <a href="log.jsonl"><code>log.jsonl</code></a>. Each later line will include the hash of the line before it. This page does not call a broker.</p>
+  <p id="status">Checking the log.</p>
+
+  <h2>Allocations</h2>
+  <div id="book"></div>
+
+  <h2>Return</h2>
+  <p id="ret">No deposit has been published.</p>
+
+  <h2>Fills</h2>
+  <div id="fills"></div>
+
+  <script type="module">
+    import { checkLog, parseLog } from "./chain.js";
+
+    const status = document.querySelector("#status");
+    const bookEl = document.querySelector("#book");
+    const retEl = document.querySelector("#ret");
+    const fillsEl = document.querySelector("#fills");
+
+    const logText = await fetch("log.jsonl").then((response) => response.text());
+    const report = await checkLog(logText);
+    if (report.count === 0) {
+      status.textContent = "The book is empty. The chain has nothing to check yet.";
+    } else if (report.ok) {
+      status.className = "ok";
+      status.textContent = `Chain checks out. ${report.count} line${report.count === 1 ? "" : "s"}.`;
+    } else {
+      status.className = "bad";
+      status.textContent = report.errors.join(" ");
+    }
+
+    const book = await fetch("book.json").then((response) => response.json()).catch(() => null);
+    if (!book || book.cash_pct == null) {
+      bookEl.textContent = "No weights published.";
+    } else {
+      const rows = book.positions.map((position) => `<tr><td>${position.ticker}</td><td>${position.pct}%</td></tr>`).join("");
+      bookEl.innerHTML = `<table><tr><th>Ticker</th><th>Weight</th></tr>${rows}<tr><td>Cash</td><td>${book.cash_pct}%</td></tr></table>`;
+    }
+    if (book && book.return_pct != null) retEl.textContent = `${book.return_pct}% since the deposit.`;
+
+    if (report.count === 0) {
+      fillsEl.textContent = "No fills have been published.";
+    } else {
+      const lines = parseLog(logText).map((row) => {
+        const event = row.event;
+        const what = event.kind === "fill"
+          ? `${event.ticker} ${event.side} ${event.pct_equity}%`
+          : event.kind === "cash"
+            ? `cash ${event.direction}`
+            : `txid for ${event.ref_seq}`;
+        const seal = row.txid
+          ? `<a href="https://whatsonchain.com/tx/${row.txid}"><code>${row.txid.slice(0, 8)}…</code></a>`
+          : "no seal yet";
+        return `<tr><td>${event.seq}</td><td>${event.time}</td><td>${what}</td><td><code>${row.hash.slice(0, 8)}…</code></td><td>${seal}</td></tr>`;
+      }).join("");
+      fillsEl.innerHTML = `<table><tr><th>#</th><th>Time</th><th>Event</th><th>Hash</th><th>BSV</th></tr>${lines}</table>`;
+    }
+  </script>
 </body>
 </html>

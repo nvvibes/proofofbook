@@ -1,0 +1,38 @@
+name: log
+
+on:
+  schedule:
+    - cron: "*/15 * * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  log:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: node script/poll.js
+        env:
+          APCA_API_KEY_ID: ${{ secrets.APCA_API_KEY_ID }}
+          APCA_API_SECRET_KEY: ${{ secrets.APCA_API_SECRET_KEY }}
+          APCA_API_BASE_URL: ${{ secrets.APCA_API_BASE_URL }}
+          BSV_WIF: ${{ secrets.BSV_WIF }}
+          PROOF_BASELINE_EQUITY: ${{ secrets.PROOF_BASELINE_EQUITY }}
+      - name: commit
+        run: |
+          git config user.name nvvibes
+          git config user.email 256753401+nvvibes@users.noreply.github.com
+          git add log.jsonl book.json
+          if git diff --cached --quiet; then
+            echo "No log changes."
+            exit 0
+          fi
+          git commit -m "Append new fills."
+          git push
