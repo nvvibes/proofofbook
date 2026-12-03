@@ -2,7 +2,7 @@ name: log
 
 on:
   schedule:
-    - cron: "*/15 * * * 1-5"
+    - cron: "*/5 * * * 1-5"
   workflow_dispatch:
 
 permissions:

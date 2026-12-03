@@ -3,6 +3,7 @@ import { createRequire } from "node:module";
 import test from "node:test";
 import { ZERO, canonical, checkLog, lineJson, nextLine, pctString, sha256Hex } from "../chain.js";
 import { buildOpReturnTx } from "../script/broadcast.js";
+import { plPct } from "../script/poll.js";
 
 test("first line points at 64 zeros and the next line points at it", async () => {
   const first = await nextLine("", {
@@ -49,6 +50,12 @@ test("the txid is not part of the hash", async () => {
   const hashed = await sha256Hex(canonical(row.event));
   assert.equal(hashed, row.hash);
   assert.equal(row.txid, "aa".repeat(32));
+});
+
+test("open-position P&L uses Alpaca's fraction as a percent", () => {
+  assert.equal(plPct("0.10"), "10.00");
+  assert.equal(plPct("-0.015"), "-1.50");
+  assert.equal(plPct("nope"), null);
 });
 
 test("an OP_RETURN transaction carries the hash text", () => {

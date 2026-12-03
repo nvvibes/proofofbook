@@ -51,11 +51,14 @@
     }
 
     const book = await fetch("book.json").then((response) => response.json()).catch(() => null);
-    if (!book || book.cash_pct == null) {
-      bookEl.textContent = "No weights published.";
+    if (!book || !book.updated) {
+      bookEl.textContent = "No positions published.";
+    } else if (book.positions.length === 0) {
+      bookEl.textContent = `No open positions. Alpaca at ${book.updated}.`;
     } else {
-      const rows = book.positions.map((position) => `<tr><td>${position.ticker}</td><td>${position.pct}%</td></tr>`).join("");
-      bookEl.innerHTML = `<table><tr><th>Ticker</th><th>Weight</th></tr>${rows}<tr><td>Cash</td><td>${book.cash_pct}%</td></tr></table>`;
+      const rows = book.positions.map((position) => `<tr><td>${position.ticker}</td><td>${position.pct == null ? "—" : position.pct + "%"}</td><td>${position.pl_pct == null ? "—" : position.pl_pct + "%"}</td></tr>`).join("");
+      const cash = book.cash_pct == null ? "" : `<tr><td>Cash</td><td>${book.cash_pct}%</td><td></td></tr>`;
+      bookEl.innerHTML = `<p>Alpaca at ${book.updated}.</p><table><tr><th>Ticker</th><th>Weight</th><th>P&L</th></tr>${rows}${cash}</table>`;
     }
     if (book && book.return_pct != null) retEl.textContent = `${book.return_pct}% since the deposit.`;
 

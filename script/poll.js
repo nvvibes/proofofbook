@@ -28,6 +28,12 @@ function twoDecimals(part, whole) {
   return ((Number(part) / Number(whole)) * 100).toFixed(2);
 }
 
+export function plPct(raw) {
+  const value = Number(raw);
+  if (!Number.isFinite(value)) return null;
+  return (value * 100).toFixed(2);
+}
+
 function stamp(value) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(value)) return `${value}T00:00:00Z`;
   return `${value.slice(0, 19)}Z`;
@@ -39,7 +45,7 @@ async function refsInLog() {
   return new Set(parseLog(text).map((row) => row.ref).filter(Boolean));
 }
 
-async function publishFills(equity) {
+async function publishFills(equity, since) {
   const seen = await refsInLog();
   let token = "";
   const fresh = [];
@@ -53,7 +59,7 @@ async function publishFills(equity) {
 
   fresh.sort((a, b) => a.transaction_time.localeCompare(b.transaction_time));
   for (const fill of fresh) {
-    if (seen.has(fill.id)) continue;
+    if (seen.has(fill.id) || fill.transaction_time <= since) continue;
     const event = {
       kind: "fill",
       time: stamp(fill.transaction_time),
@@ -67,7 +73,7 @@ async function publishFills(equity) {
   }
 }
 
-async function publishCash() {
+async function publishCash(since) {
   const response = await fetch(`${baseUrl()}/v2/account/activities?activity_types=CSD,CSW`, {
     headers: headers(),
   });
@@ -79,7 +85,7 @@ async function publishCash() {
   const rows = await response.json();
   rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
   for (const activity of rows) {
-    if (!activity.id || seen.has(activity.id)) continue;
+    if (!activity.id || seen.has(activity.id) || String(activity.date) <= since) continue;
     const row = await appendEvent({
       kind: "cash",
       time: stamp(activity.date),
@@ -90,19 +96,19 @@ async function publishCash() {
   }
 }
 
-async function writeBook(account, positions) {
+async function writeBook(account, positions, since) {
   const equity = Number(account.equity);
   const book = {
     updated: new Date().toISOString().slice(0, 19) + "Z",
+    fills_after: since,
     cash_pct: equity > 0 ? twoDecimals(account.cash, equity) : null,
-    positions: equity > 0
-      ? positions
-          .map((position) => ({
-            ticker: position.symbol,
-            pct: twoDecimals(position.market_value, equity),
-          }))
-          .sort((a, b) => a.ticker.localeCompare(b.ticker))
-      : [],
+    positions: positions
+      .map((position) => ({
+        ticker: position.symbol,
+        pct: equity > 0 ? twoDecimals(position.market_value, equity) : null,
+        pl_pct: plPct(position.unrealized_plpc),
+      }))
+      .sort((a, b) => a.ticker.localeCompare(b.ticker)),
     return_pct: null,
   };
   const baseline = process.env.PROOF_BASELINE_EQUITY;
@@ -121,10 +127,18 @@ export async function poll() {
     alpaca("/v2/account"),
     alpaca("/v2/positions"),
   ]);
-  await publishCash();
-  if (Number(account.equity) > 0) await publishFills(Number(account.equity));
-  else console.log("Equity is zero. No fill lines written.");
-  await writeBook(account, positions);
+  let since = null;
+  try {
+    since = JSON.parse(await readFile(bookPath, "utf8")).fills_after || null;
+  } catch { /* first run */ }
+  const first = !since;
+  if (!since) since = new Date().toISOString();
+  if (!first) {
+    await publishCash(since);
+    if (Number(account.equity) > 0) await publishFills(Number(account.equity), since);
+    else console.log("Equity is zero. No fill lines written.");
+  }
+  await writeBook(account, positions, since);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
